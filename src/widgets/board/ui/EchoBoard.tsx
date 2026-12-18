@@ -1,0 +1,143 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Direction, EchoState } from '../../../entities/game/logic';
+import { isExit, isWall } from '../../../entities/game/logic';
+
+type Props = {
+  state: EchoState;
+  onMove: (dir: Direction) => void;
+  onEcho: () => void;
+  onEchoEnd?: () => void;
+};
+
+type Memory = {
+  walls: Set<string>;
+  exitRevealed: boolean;
+};
+
+export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
+  const { level, player, status } = state;
+  const cols = level.walls[0].length;
+  const rows = level.walls.length;
+  const memory = useRef<Memory>({ walls: new Set(), exitRevealed: false });
+  const [pulse, setPulse] = useState(0);
+  const [exitVisible, setExitVisible] = useState(false);
+  const [knownWalls, setKnownWalls] = useState<Set<string>>(() => new Set());
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const walls = memory.current.walls;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = player.x + dx;
+      const y = player.y + dy;
+      if (isWall(level, x, y)) walls.add(`${x},${y}`);
+    }
+    setKnownWalls(new Set(walls));
+  }, [level, player.x, player.y, pulse]);
+
+  useEffect(() => {
+    if (pulse === 0) return;
+    const walls = memory.current.walls;
+    for (let y = 0; y < rows; y += 1) {
+      for (let x = 0; x < cols; x += 1) {
+        if (isWall(level, x, y) || isExit(level, x, y)) walls.add(`${x},${y}`);
+      }
+    }
+    memory.current.exitRevealed = true;
+    setKnownWalls(new Set(walls));
+    setExitVisible(true);
+    const timer = window.setTimeout(() => {
+      setPulse(0);
+      onEchoEnd?.();
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [pulse, level, rows, cols, onEchoEnd]);
+
+  const fireEcho = () => {
+    if (status !== 'playing' || state.energy <= 0) return;
+    setPulse((n) => n + 1);
+    onEcho();
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    touchStart.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    const start = touchStart.current;
+    touchStart.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) {
+      fireEcho();
+      return;
+    }
+    if (Math.abs(dx) > Math.abs(dy)) onMove(dx > 0 ? 'right' : 'left');
+    else onMove(dy > 0 ? 'down' : 'up');
+  };
+
+  return (
+    <div className="board-wrap">
+      <div
+        className={`board${pulse ? ' board--pulse' : ''}`}
+        style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}
+        role="grid"
+        aria-label="Лабиринт"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        data-testid="board"
+      >
+        {Array.from({ length: rows * cols }, (_, i) => {
+          const x = i % cols;
+          const y = Math.floor(i / cols);
+          const key = `${x},${y}`;
+          const wall = isWall(level, x, y);
+          const exit = isExit(level, x, y);
+          const known = knownWalls.has(key);
+          const isPlayer = player.x === x && player.y === y;
+          const showExit = exit && exitVisible;
+          return (
+            <div
+              key={key}
+              className={[
+                'cell',
+                wall ? 'cell--wall' : 'cell--open',
+                exit ? 'cell--exit' : '',
+                isPlayer ? 'cell--player' : '',
+                known ? 'cell--known' : 'cell--fog',
+                showExit ? 'cell--exit-visible' : '',
+              ].join(' ')}
+              data-testid={`cell-${x}-${y}`}
+              aria-label={wall ? 'стена' : exit ? 'выход' : isPlayer ? 'игрок' : 'проход'}
+            >
+              {isPlayer ? '◉' : showExit ? '⇥' : ''}
+            </div>
+          );
+        })}
+        {pulse > 0 && <div className="wave" key={pulse} data-testid="wave" aria-hidden="true" />}
+      </div>
+      <div className="controls" aria-label="Управление">
+        <button type="button" className="pad pad--up" onClick={() => onMove('up')} aria-label="Вверх">
+          ▲
+        </button>
+        <button type="button" className="pad pad--left" onClick={() => onMove('left')} aria-label="Влево">
+          ◀
+        </button>
+        <button type="button" className="pad pad--echo" onClick={fireEcho} aria-label="Эхо">
+          ЭХО
+        </button>
+        <button type="button" className="pad pad--right" onClick={() => onMove('right')} aria-label="Вправо">
+          ▶
+        </button>
+        <button type="button" className="pad pad--down" onClick={() => onMove('down')} aria-label="Вниз">
+          ▼
+        </button>
+      </div>
+    </div>
+  );
+}
