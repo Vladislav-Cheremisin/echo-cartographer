@@ -1,5 +1,5 @@
 {
-  "cycleDay": 0,
+  "cycleDay": 1,
   "cycleDaysTotal": 7,
   "cycleComplete": false,
   "repo": "echo-cartographer",
@@ -15,12 +15,19 @@
     "День 7: режим «Слепой забег» на время и таблица личных рекордов"
   ],
   "createdAt": "2026-12-18",
-  "lastRunDate": "",
+  "lastRunDate": "2026-12-18",
   "attempts": {
     "date": "2026-12-18",
     "count": 1
   },
-  "reportSent": false,
+  "reportSent": true,
   "pendingReport": "",
-  "history": []
+  "history": [
+    {
+      "date": "2026-12-18",
+      "cycleDay": 1,
+      "status": "ok",
+      "commits": 2
+    }
+  ]
 }
