@@ -2,6 +2,7 @@ import { LEVELS } from '../../entities/game/logic';
 import { useGameStore } from '../../app/store/gameStore';
 import { EchoBoard } from '../../widgets/board/ui/EchoBoard';
 import { START_ENERGY } from '../../entities/game/logic';
+import type { LevelDef } from '../../entities/game/logic';
 
 export function GamePage() {
   const screen = useGameStore((s) => s.screen);
@@ -20,8 +21,17 @@ export function GamePage() {
   const move = useGameStore((s) => s.move);
   const echo = useGameStore((s) => s.echo);
   const expireEcho = useGameStore((s) => s.expireEcho);
+  const progress = useGameStore((s) => s.progress);
+  const resetProgress = useGameStore((s) => s.resetProgress);
 
   const boardKey = `${level.id}-${moves}-${status}-${screen}`;
+
+  const unlockedIndices = new Set<number>([0, progress.lastLevel]);
+  LEVELS.forEach((item, index) => {
+    if (progress.completed.includes(item.id) && index + 1 < LEVELS.length) {
+      unlockedIndices.add(index + 1);
+    }
+  });
 
   if (screen === 'menu') {
     return (
@@ -39,9 +49,46 @@ export function GamePage() {
           </li>
           <li>Каждый шаг тоже тратит силу. Найди скрытый выход до того, как она кончится.</li>
         </ul>
-        <button type="button" className="cta" onClick={() => startGame(0)}>
-          Играть
-        </button>
+        <div className="level-grid" aria-label="Сетка уровней">
+          {LEVELS.map((item: LevelDef, index: number) => {
+            const done = progress.completed.includes(item.id);
+            const unlocked = unlockedIndices.has(index);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={[
+                  'level-tile',
+                  done ? 'level-tile--done' : '',
+                  unlocked ? '' : 'level-tile--locked',
+                ].join(' ')}
+                disabled={!unlocked}
+                aria-label={`Уровень ${index + 1}${done ? ', пройден' : unlocked ? '' : ', закрыт'}`}
+                onClick={() => startGame(index)}
+              >
+                <span className="level-tile__num">{index + 1}</span>
+                <span className="level-tile__name">{item.name}</span>
+                <span className="level-tile__mark">{done ? '✓' : unlocked ? '▶' : '🔒'}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="menu-actions">
+          {progress.lastLevel > 0 && unlockedIndices.has(progress.lastLevel) && (
+            <button
+              type="button"
+              className="cta cta--ghost"
+              onClick={() => startGame(progress.lastLevel)}
+            >
+              Продолжить
+            </button>
+          )}
+          {progress.completed.length > 0 && (
+            <button type="button" className="link-btn" onClick={resetProgress}>
+              Сбросить прогресс
+            </button>
+          )}
+        </div>
       </main>
     );
   }

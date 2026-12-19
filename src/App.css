@@ -298,3 +298,67 @@ h1 {
     width: min(100%, calc(100svh - 130px), 360px);
   }
 }
+
+.level-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.level-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 10px;
+  min-height: 84px;
+  border-radius: 14px;
+  border: 1px solid rgba(103, 232, 249, 0.3);
+  background: rgba(15, 27, 45, 0.9);
+  color: #cffafe;
+  text-align: center;
+}
+
+.level-tile:active:not(:disabled) {
+  background: rgba(34, 211, 238, 0.25);
+}
+
+.level-tile__num {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.level-tile__name {
+  font-size: 12px;
+  color: #a9b7cc;
+  line-height: 1.25;
+}
+
+.level-tile__mark {
+  font-size: 13px;
+  color: #67e8f9;
+}
+
+.level-tile--done {
+  border-color: rgba(74, 222, 128, 0.6);
+  box-shadow: inset 0 0 12px rgba(74, 222, 128, 0.2);
+}
+
+.level-tile--done .level-tile__mark {
+  color: #86efac;
+}
+
+.level-tile--locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
