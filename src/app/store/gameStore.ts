@@ -7,12 +7,19 @@ import {
   type Direction,
   type EchoState,
 } from '../../entities/game/logic';
+import {
+  completeLevel,
+  loadProgress,
+  saveProgress,
+  type Progress,
+} from '../../entities/game/progress';
 
 export type Screen = 'menu' | 'game';
 
 type Store = EchoState & {
   screen: Screen;
   levelIndex: number;
+  progress: Progress;
   startGame: (levelIndex?: number) => void;
   restart: () => void;
   toMenu: () => void;
@@ -20,16 +27,24 @@ type Store = EchoState & {
   move: (dir: Direction) => void;
   echo: () => void;
   expireEcho: () => void;
+  resetProgress: () => void;
 };
 
-const initial = createGame(0);
+const initialProgress = loadProgress(LEVELS.length);
+const initial = createGame(initialProgress.lastLevel);
+
+function persist(progress: Progress) {
+  saveProgress(progress);
+}
 
 export const useGameStore = create<Store>((set, get) => ({
   ...initial,
   screen: 'menu',
-  levelIndex: 0,
-  startGame: (levelIndex = 0) => {
-    set({ ...createGame(levelIndex), levelIndex, screen: 'game' });
+  levelIndex: initialProgress.lastLevel,
+  progress: initialProgress,
+  startGame: (levelIndex) => {
+    const next = Math.max(0, Math.min(levelIndex ?? get().progress.lastLevel, LEVELS.length - 1));
+    set({ ...createGame(next), levelIndex: next, screen: 'game' });
   },
   restart: () => {
     const { levelIndex } = get();
@@ -40,7 +55,28 @@ export const useGameStore = create<Store>((set, get) => ({
     const { levelIndex } = get();
     get().startGame(Math.min(levelIndex + 1, LEVELS.length - 1));
   },
-  move: (dir) => set((state) => doMove(state, dir)),
+  move: (dir) => {
+    const prev = get();
+    const next = doMove(prev, dir);
+    if (prev.status === 'playing' && next.status === 'won') {
+      const prevProgress = prev.progress;
+      const progress = completeLevel(
+        prevProgress,
+        prev.level.id,
+        LEVELS.length,
+      );
+      const lastLevel = Math.min(prev.levelIndex + 1, LEVELS.length - 1);
+      const hasNext = prev.levelIndex < LEVELS.length - 1;
+      const merged = {
+        completed: progress.completed,
+        lastLevel: hasNext ? lastLevel : progress.lastLevel,
+      };
+      persist(merged);
+      set({ ...next, progress: merged });
+      return;
+    }
+    set(next);
+  },
   echo: () => set((state) => doEcho(state)),
   expireEcho: () =>
     set((state) =>
@@ -48,4 +84,9 @@ export const useGameStore = create<Store>((set, get) => ({
         ? { ...state, message: 'Импульс стих. Куда идти дальше?' }
         : state,
     ),
+  resetProgress: () => {
+    const progress: Progress = { completed: [], lastLevel: 0 };
+    persist(progress);
+    set({ progress });
+  },
 }));
