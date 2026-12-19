@@ -44,7 +44,7 @@ describe('logic', () => {
 describe('app', () => {
   it('shows menu, starts game, echoes and restarts', () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /играть/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Уровень 1/ }));
     expect(screen.getByTestId('board')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Эхо' }));
     expect(screen.getByTestId('wave')).toBeTruthy();
