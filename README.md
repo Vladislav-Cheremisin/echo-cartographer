@@ -4,3 +4,7 @@
 
 Игра разрабатывается и дорабатывается автоматически.
 Демо: https://vladislav-cheremisin.github.io/echo-cartographer/
+
+## Прогресс
+
+Пройденные уровни и последняя открытая позиция сохраняются в `localStorage` (`echo-cartographer:progress`) и доступны через сетку уровней в меню.
