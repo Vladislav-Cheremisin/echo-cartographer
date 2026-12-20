@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   LEVELS,
   createGame,
+  ECHO_MESSAGE,
   echo as doEcho,
   move as doMove,
   type Direction,
@@ -80,7 +81,7 @@ export const useGameStore = create<Store>((set, get) => ({
   echo: () => set((state) => doEcho(state)),
   expireEcho: () =>
     set((state) =>
-      state.status === 'playing' && state.message === 'Эхо отразилось от ближайших стен.'
+      state.status === 'playing' && state.message === ECHO_MESSAGE
         ? { ...state, message: 'Импульс стих. Куда идти дальше?' }
         : state,
     ),

@@ -123,8 +123,46 @@ export function cellAt(level: LevelDef, x: number, y: number): string {
   return level.walls[y][x];
 }
 
+export const ABSORBING_WALL = '~';
+
 export function isWall(level: LevelDef, x: number, y: number): boolean {
-  return cellAt(level, x, y) === '#';
+  const cell = cellAt(level, x, y);
+  return cell === '#' || cell === ABSORBING_WALL;
+}
+
+export function isAbsorbingWall(level: LevelDef, x: number, y: number): boolean {
+  return cellAt(level, x, y) === ABSORBING_WALL;
+}
+
+export type EchoReach = {
+  absorbing: Set<string>;
+  reflective: Set<string>;
+};
+
+export function echoReach(level: LevelDef, from: { x: number; y: number }): EchoReach {
+  const absorbing = new Set<string>();
+  const reflective = new Set<string>();
+  const dirs: [number, number][] = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+  for (const [dx, dy] of dirs) {
+    for (let i = 1; i <= level.width + level.height; i += 1) {
+      const x = from.x + dx * i;
+      const y = from.y + dy * i;
+      const cell = cellAt(level, x, y);
+      if (cell !== ABSORBING_WALL && cell !== '#') continue;
+      const key = `${x},${y}`;
+      if (cell === ABSORBING_WALL) {
+        absorbing.add(key);
+        break;
+      }
+      reflective.add(key);
+    }
+  }
+  return { absorbing, reflective };
 }
 
 export function isExit(level: LevelDef, x: number, y: number): boolean {
@@ -182,13 +220,31 @@ export function move(state: EchoState, dir: Direction): EchoState {
   };
 }
 
+export const ECHO_MESSAGE = 'Эхо отразилось от ближайших стен.';
+export const ECHO_ABSORBED_MESSAGE = 'Эхо поглощено мягкой стеной.';
+
 export function echo(state: EchoState): EchoState {
   if (state.status !== 'playing' || state.energy <= 0) return state;
+  const reach = echoReach(state.level, state.player);
+  const ring = new Set<string>();
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const x = state.player.x + dx;
+    const y = state.player.y + dy;
+    if (isAbsorbingWall(state.level, x, y)) ring.add(`${x},${y}`);
+  }
+  const hasReflective = reach.reflective.size > ring.size;
+  const message =
+    ring.size > 0 && !hasReflective ? ECHO_ABSORBED_MESSAGE : ECHO_MESSAGE;
   return {
     ...state,
     echoes: state.echoes + 1,
     energy: state.energy - 1,
-    message: 'Эхо отразилось от ближайших стен.',
+    message,
   };
 }
 
