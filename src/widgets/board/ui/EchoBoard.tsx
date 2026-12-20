@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Direction, EchoState } from '../../../entities/game/logic';
-import { isExit, isWall } from '../../../entities/game/logic';
+import { echoReach, isAbsorbingWall, isExit, isWall } from '../../../entities/game/logic';
 
 type Props = {
   state: EchoState;
@@ -11,6 +11,7 @@ type Props = {
 
 type Memory = {
   walls: Set<string>;
+  absorbing: Set<string>;
   exitRevealed: boolean;
 };
 
@@ -18,7 +19,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
   const { level, player, status } = state;
   const cols = level.walls[0].length;
   const rows = level.walls.length;
-  const memory = useRef<Memory>({ walls: new Set(), exitRevealed: false });
+  const memory = useRef<Memory>({ walls: new Set(), absorbing: new Set(), exitRevealed: false });
   const [pulse, setPulse] = useState(0);
   const [exitVisible, setExitVisible] = useState(false);
   const [knownWalls, setKnownWalls] = useState<Set<string>>(() => new Set());
@@ -35,6 +36,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
       const x = player.x + dx;
       const y = player.y + dy;
       if (isWall(level, x, y)) walls.add(`${x},${y}`);
+      if (isAbsorbingWall(level, x, y)) memory.current.absorbing.add(`${x},${y}`);
     }
     setKnownWalls(new Set(walls));
   }, [level, player.x, player.y, pulse]);
@@ -42,20 +44,19 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
   useEffect(() => {
     if (pulse === 0) return;
     const walls = memory.current.walls;
-    for (let y = 0; y < rows; y += 1) {
-      for (let x = 0; x < cols; x += 1) {
-        if (isWall(level, x, y) || isExit(level, x, y)) walls.add(`${x},${y}`);
-      }
-    }
+    const reach = echoReach(level, player);
+    for (const key of reach.reflective) walls.add(key);
+    for (const key of reach.absorbing) walls.add(key);
+    if (reach.reflective.size > 0) walls.add(`${level.exit[0]},${level.exit[1]}`);
     memory.current.exitRevealed = true;
     setKnownWalls(new Set(walls));
-    setExitVisible(true);
+    setExitVisible(reach.reflective.size > 0);
     const timer = window.setTimeout(() => {
       setPulse(0);
       onEchoEnd?.();
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [pulse, level, rows, cols, onEchoEnd]);
+  }, [pulse, level, player, onEchoEnd]);
 
   const fireEcho = () => {
     if (status !== 'playing' || state.energy <= 0) return;
@@ -97,6 +98,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
           const y = Math.floor(i / cols);
           const key = `${x},${y}`;
           const wall = isWall(level, x, y);
+          const absorbingWall = isAbsorbingWall(level, x, y);
           const exit = isExit(level, x, y);
           const known = knownWalls.has(key);
           const isPlayer = player.x === x && player.y === y;
@@ -107,15 +109,26 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
               className={[
                 'cell',
                 wall ? 'cell--wall' : 'cell--open',
+                wall && absorbingWall ? 'cell--absorb' : '',
                 exit ? 'cell--exit' : '',
                 isPlayer ? 'cell--player' : '',
                 known ? 'cell--known' : 'cell--fog',
                 showExit ? 'cell--exit-visible' : '',
               ].join(' ')}
               data-testid={`cell-${x}-${y}`}
-              aria-label={wall ? 'стена' : exit ? 'выход' : isPlayer ? 'игрок' : 'проход'}
+              aria-label={
+                wall
+                  ? absorbingWall
+                    ? 'поглощающая стена'
+                    : 'стена'
+                  : exit
+                    ? 'выход'
+                    : isPlayer
+                      ? 'игрок'
+                      : 'проход'
+              }
             >
-              {isPlayer ? '◉' : showExit ? '⇥' : ''}
+              {isPlayer ? '◉' : showExit ? '⇥' : wall && absorbingWall && known ? '≈' : ''}
             </div>
           );
         })}
