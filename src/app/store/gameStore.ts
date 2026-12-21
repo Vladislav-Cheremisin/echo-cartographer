@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import {
   LEVELS,
   createGame,
+  createGameForLevel,
+  levelForIndex,
   ECHO_MESSAGE,
   echo as doEcho,
   move as doMove,
@@ -25,6 +27,7 @@ type Store = EchoState & {
   restart: () => void;
   toMenu: () => void;
   nextLevel: () => void;
+  newGeneratedLevel: () => void;
   move: (dir: Direction) => void;
   echo: () => void;
   expireEcho: () => void;
@@ -44,17 +47,29 @@ export const useGameStore = create<Store>((set, get) => ({
   levelIndex: initialProgress.lastLevel,
   progress: initialProgress,
   startGame: (levelIndex) => {
-    const next = Math.max(0, Math.min(levelIndex ?? get().progress.lastLevel, LEVELS.length - 1));
+    const next = Math.max(
+      0,
+      levelIndex ?? Math.min(get().progress.lastLevel, LEVELS.length - 1),
+    );
     set({ ...createGame(next), levelIndex: next, screen: 'game' });
   },
   restart: () => {
     const { levelIndex } = get();
-    set({ ...createGame(levelIndex), screen: 'game' });
+    const game =
+      levelIndex < LEVELS.length
+        ? createGame(levelIndex)
+        : createGameForLevel(levelForIndex(levelIndex));
+    set({ ...game, screen: 'game' });
   },
   toMenu: () => set({ screen: 'menu' }),
   nextLevel: () => {
     const { levelIndex } = get();
-    get().startGame(Math.min(levelIndex + 1, LEVELS.length - 1));
+    get().startGame(levelIndex + 1);
+  },
+  newGeneratedLevel: () => {
+    const { levelIndex } = get();
+    const next = Math.max(levelIndex + 1, LEVELS.length);
+    set({ ...createGameForLevel(levelForIndex(next)), levelIndex: next, screen: 'game' });
   },
   move: (dir) => {
     const prev = get();
@@ -67,11 +82,11 @@ export const useGameStore = create<Store>((set, get) => ({
         LEVELS.length,
         next.stars,
       );
-      const lastLevel = Math.min(prev.levelIndex + 1, LEVELS.length - 1);
       const hasNext = prev.levelIndex < LEVELS.length - 1;
+      const lastLevel = Math.min(prev.levelIndex + 1, LEVELS.length - 1);
       const merged: Progress = {
         completed: progress.completed,
-        lastLevel: hasNext ? lastLevel : progress.lastLevel,
+        lastLevel: hasNext ? lastLevel : prev.progress.lastLevel,
         ...(progress.stars ? { stars: progress.stars } : {}),
       };
       persist(merged);

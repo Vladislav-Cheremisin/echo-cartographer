@@ -1,7 +1,6 @@
-import { LEVELS, MAX_STARS, echoLimit, isEchoBlocked } from '../../entities/game/logic';
+import { LEVELS, MAX_STARS, echoLimit, isEchoBlocked, shortestPathLength } from '../../entities/game/logic';
 import { useGameStore } from '../../app/store/gameStore';
 import { EchoBoard } from '../../widgets/board/ui/EchoBoard';
-import { START_ENERGY } from '../../entities/game/logic';
 import type { LevelDef } from '../../entities/game/logic';
 
 export function GamePage() {
@@ -19,6 +18,7 @@ export function GamePage() {
   const restart = useGameStore((s) => s.restart);
   const toMenu = useGameStore((s) => s.toMenu);
   const nextLevel = useGameStore((s) => s.nextLevel);
+  const newGeneratedLevel = useGameStore((s) => s.newGeneratedLevel);
   const move = useGameStore((s) => s.move);
   const echo = useGameStore((s) => s.echo);
   const expireEcho = useGameStore((s) => s.expireEcho);
@@ -29,6 +29,11 @@ export function GamePage() {
   const limit = echoLimit(level);
   const echoBlocked = isEchoBlocked(useGameStore.getState());
   const bestStars = progress.stars?.[level.id] ?? 0;
+  const isGenerated = Boolean(level.generated) || levelIndex >= LEVELS.length;
+  const pathLength = shortestPathLength(level, {
+    x: level.start[0],
+    y: level.start[1],
+  });
 
   const unlockedIndices = new Set<number>([0, progress.lastLevel]);
   LEVELS.forEach((item, index) => {
@@ -49,9 +54,16 @@ export function GamePage() {
           <li>Свайпай по лабиринту или используй кнопки-стрелки, чтобы идти.</li>
           <li>
             Короткий тап по лабиринту или кнопка «ЭХО» показывает все стены и выход,
-            но тратит одну единицу сил ({START_ENERGY} на уровень).
+            но тратит одну единицу сил.
           </li>
-          <li>Каждый шаг тоже тратит силу. Найди скрытый выход до того, как она кончится.</li>
+          <li>
+            Каждый шаг тоже тратит силу. Запас сил рассчитывается под длину пути до
+            выхода с небольшим резервом, так что уровень всегда проходим.
+          </li>
+          <li>
+            После рукотворных лабиринтов идут бесконечные процедурные —
+            каждый гарантированно имеет путь от старта к выходу.
+          </li>
           <li>
             Стены бывают отражающими и поглощающими (≈): эхо не проходит сквозь
             поглощающую стену и не подсвечивает, что за ней.
@@ -95,6 +107,9 @@ export function GamePage() {
           })}
         </div>
         <div className="menu-actions">
+          <button type="button" className="cta cta--ghost" onClick={newGeneratedLevel}>
+            Сгенерировать лабиринт
+          </button>
           {progress.lastLevel > 0 && unlockedIndices.has(progress.lastLevel) && (
             <button
               type="button"
@@ -122,10 +137,13 @@ export function GamePage() {
         </button>
         <div className="hud-info">
           <span>
-            Уровень {levelIndex + 1}/{LEVELS.length}: {level.name}
+            {isGenerated
+              ? `Бесконечный режим · ${level.name}`
+              : `Уровень ${levelIndex + 1}/${LEVELS.length}: ${level.name}`}
           </span>
           <span>
             Ходов: {moves} · Импульсы: {echoes}/{limit} · Силы: {energy}
+            {pathLength >= 0 && ` · Путь до выхода: ${pathLength}`}
           </span>
         </div>
         <button type="button" className="link-btn" onClick={restart}>
@@ -182,13 +200,22 @@ export function GamePage() {
               <button type="button" className="cta" onClick={restart}>
                 Рестарт
               </button>
-              {levelIndex < LEVELS.length - 1 ? (
+              {isGenerated ? (
+                <>
+                  <button type="button" className="cta cta--ghost" onClick={nextLevel}>
+                    Новый лабиринт
+                  </button>
+                  <button type="button" className="cta cta--ghost" onClick={() => startGame(0)}>
+                    В меню
+                  </button>
+                </>
+              ) : levelIndex < LEVELS.length - 1 ? (
                 <button type="button" className="cta cta--ghost" onClick={nextLevel}>
                   Дальше
                 </button>
               ) : (
-                <button type="button" className="cta cta--ghost" onClick={() => startGame(0)}>
-                  С начала
+                <button type="button" className="cta cta--ghost" onClick={newGeneratedLevel}>
+                  Бесконечный лабиринт
                 </button>
               )}
             </div>
