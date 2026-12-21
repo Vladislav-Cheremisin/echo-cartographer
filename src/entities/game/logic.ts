@@ -8,9 +8,12 @@ export type LevelDef = {
   walls: string[];
   start: [number, number];
   exit: [number, number];
+  echoLimit?: number;
 };
 
 export type GameStatus = 'playing' | 'won' | 'lost';
+
+export const MAX_STARS = 3;
 
 export type EchoState = {
   level: LevelDef;
@@ -20,9 +23,29 @@ export type EchoState = {
   echoes: number;
   energy: number;
   message: string;
+  stars: number;
 };
 
 export const START_ENERGY = 3;
+
+export const DEFAULT_ECHO_LIMIT = 3;
+
+export function echoLimit(level: LevelDef): number {
+  if (level.echoLimit && level.echoLimit > 0) return level.echoLimit;
+  return level.width >= 9 ? 4 : DEFAULT_ECHO_LIMIT;
+}
+
+export function isEchoBlocked(state: EchoState): boolean {
+  return state.echoes >= echoLimit(state.level);
+}
+
+export function starsFor(state: EchoState): number {
+  const limit = echoLimit(state.level);
+  const ratio = state.echoes / limit;
+  if (ratio <= 0.5) return 3;
+  if (ratio <= 0.85) return 2;
+  return 1;
+}
 
 export const LEVELS: LevelDef[] = [
   {
@@ -193,6 +216,7 @@ export function createGame(levelIndex: number): EchoState {
     echoes: 0,
     energy: START_ENERGY,
     message: 'Включи эхо, чтобы увидеть стены рядом.',
+    stars: 0,
   };
 }
 
@@ -205,6 +229,7 @@ export function move(state: EchoState, dir: Direction): EchoState {
   const energy = state.energy - 1;
   const won = isExit(state.level, next.x, next.y);
   const status: GameStatus = won ? 'won' : energy <= 0 ? 'lost' : 'playing';
+  const stars = won ? starsFor(state) : state.stars;
   const message = won
     ? 'Выход найден!'
     : status === 'lost'
@@ -216,15 +241,18 @@ export function move(state: EchoState, dir: Direction): EchoState {
     moves: state.moves + 1,
     energy: Math.max(0, energy),
     status,
+    stars,
     message,
   };
 }
 
 export const ECHO_MESSAGE = 'Эхо отразилось от ближайших стен.';
 export const ECHO_ABSORBED_MESSAGE = 'Эхо поглощено мягкой стеной.';
+export const ECHO_LIMIT_MESSAGE = 'Импульсы кончились. Дальше только по памяти.';
 
 export function echo(state: EchoState): EchoState {
   if (state.status !== 'playing' || state.energy <= 0) return state;
+  if (isEchoBlocked(state)) return { ...state, message: ECHO_LIMIT_MESSAGE };
   const reach = echoReach(state.level, state.player);
   const ring = new Set<string>();
   for (const [dx, dy] of [
