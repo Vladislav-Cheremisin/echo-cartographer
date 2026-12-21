@@ -1,9 +1,12 @@
+import { MAX_STARS } from './logic';
+
 export const STORAGE_KEY = 'echo-cartographer:progress';
 export const STORAGE_VERSION = 1;
 
 export type Progress = {
   completed: number[];
   lastLevel: number;
+  stars?: Record<number, number>;
 };
 
 export const emptyProgress: Progress = { completed: [], lastLevel: 0 };
@@ -21,7 +24,7 @@ function defaultStorage(): StorageLike | null {
 
 export function sanitizeProgress(raw: unknown, levelCount: number): Progress {
   if (!raw || typeof raw !== 'object') return emptyProgress;
-  const data = raw as { completed?: unknown; lastLevel?: unknown };
+  const data = raw as { completed?: unknown; lastLevel?: unknown; stars?: unknown };
   const completed = Array.isArray(data.completed)
     ? Array.from(
         new Set(
@@ -39,7 +42,24 @@ export function sanitizeProgress(raw: unknown, levelCount: number): Progress {
     data.lastLevel < levelCount
       ? data.lastLevel
       : 0;
-  return { completed, lastLevel };
+  const stars: Record<number, number> = {};
+  if (data.stars && typeof data.stars === 'object') {
+    for (const [key, value] of Object.entries(data.stars as Record<string, unknown>)) {
+      const levelId = Number(key);
+      if (
+        Number.isInteger(levelId) &&
+        levelId >= 1 &&
+        levelId <= levelCount &&
+        typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= MAX_STARS
+      ) {
+        stars[levelId] = value;
+      }
+    }
+  }
+  return Object.keys(stars).length > 0 ? { completed, lastLevel, stars } : { completed, lastLevel };
 }
 
 export function loadProgress(
@@ -50,7 +70,12 @@ export function loadProgress(
   try {
     const text = storage.getItem(STORAGE_KEY);
     if (!text) return emptyProgress;
-    const parsed = JSON.parse(text) as { version?: unknown; completed?: unknown; lastLevel?: unknown };
+    const parsed = JSON.parse(text) as {
+      version?: unknown;
+      completed?: unknown;
+      lastLevel?: unknown;
+      stars?: unknown;
+    };
     if (!parsed || typeof parsed !== 'object' || parsed.version !== STORAGE_VERSION) {
       return emptyProgress;
     }
@@ -69,10 +94,20 @@ export function saveProgress(progress: Progress, storage: StorageLike | null = d
   }
 }
 
-export function completeLevel(progress: Progress, levelId: number, levelCount: number): Progress {
+export function completeLevel(
+  progress: Progress,
+  levelId: number,
+  levelCount: number,
+  stars = 0,
+): Progress {
   const completed = progress.completed.includes(levelId)
     ? progress.completed
     : [...progress.completed, levelId].sort((a, b) => a - b);
   const lastLevel = Math.min(Math.max(levelId, 0), Math.max(levelCount - 1, 0));
-  return { completed, lastLevel };
+  const starMap = { ...(progress.stars ?? {}) };
+  const best = Math.min(MAX_STARS, Math.max(0, Math.floor(stars)));
+  if (best > (starMap[levelId] ?? 0)) starMap[levelId] = best;
+  return Object.keys(starMap).length > 0
+    ? { completed, lastLevel, stars: starMap }
+    : { completed, lastLevel };
 }
