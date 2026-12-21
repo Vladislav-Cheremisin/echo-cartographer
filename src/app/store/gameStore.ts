@@ -65,12 +65,14 @@ export const useGameStore = create<Store>((set, get) => ({
         prevProgress,
         prev.level.id,
         LEVELS.length,
+        next.stars,
       );
       const lastLevel = Math.min(prev.levelIndex + 1, LEVELS.length - 1);
       const hasNext = prev.levelIndex < LEVELS.length - 1;
-      const merged = {
+      const merged: Progress = {
         completed: progress.completed,
         lastLevel: hasNext ? lastLevel : progress.lastLevel,
+        ...(progress.stars ? { stars: progress.stars } : {}),
       };
       persist(merged);
       set({ ...next, progress: merged });
