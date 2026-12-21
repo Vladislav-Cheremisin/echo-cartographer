@@ -1,3 +1,5 @@
+import { generateLevel } from './maze';
+
 export type Direction = 'up' | 'down' | 'left' | 'right';
 
 export type LevelDef = {
@@ -9,6 +11,8 @@ export type LevelDef = {
   start: [number, number];
   exit: [number, number];
   echoLimit?: number;
+  energy?: number;
+  generated?: boolean;
 };
 
 export type GameStatus = 'playing' | 'won' | 'lost';
@@ -28,7 +32,50 @@ export type EchoState = {
 
 export const START_ENERGY = 3;
 
+export const ENERGY_BUFFER = 4;
+
 export const DEFAULT_ECHO_LIMIT = 3;
+
+export const DIRECTIONS: Record<Direction, [number, number]> = {
+  up: [0, -1],
+  down: [0, 1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+
+export function shortestPathLength(level: LevelDef, from: { x: number; y: number }): number {
+  const goal = { x: level.exit[0], y: level.exit[1] };
+  const key = (x: number, y: number) => `${x},${y}`;
+  const dist = new Map<string, number>([[key(from.x, from.y), 0]]);
+  const queue: { x: number; y: number }[] = [{ ...from }];
+  let head = 0;
+  while (head < queue.length) {
+    const cur = queue[head];
+    head += 1;
+    const d = dist.get(key(cur.x, cur.y)) ?? 0;
+    if (cur.x === goal.x && cur.y === goal.y) return d;
+    for (const [dx, dy] of Object.values(DIRECTIONS)) {
+      const nx = cur.x + dx;
+      const ny = cur.y + dy;
+      const nextKey = key(nx, ny);
+      if (isWall(level, nx, ny) || dist.has(nextKey)) continue;
+      dist.set(nextKey, d + 1);
+      queue.push({ x: nx, y: ny });
+    }
+  }
+  return -1;
+}
+
+export function isReachable(level: LevelDef): boolean {
+  return shortestPathLength(level, { x: level.start[0], y: level.start[1] }) >= 0;
+}
+
+export function energyFor(level: LevelDef): number {
+  if (level.energy && level.energy > 0) return level.energy;
+  const path = shortestPathLength(level, { x: level.start[0], y: level.start[1] });
+  if (path < 0) return START_ENERGY;
+  return path + ENERGY_BUFFER;
+}
 
 export function echoLimit(level: LevelDef): number {
   if (level.echoLimit && level.echoLimit > 0) return level.echoLimit;
@@ -196,28 +243,14 @@ export function step(
   from: { x: number; y: number },
   dir: Direction,
 ): { x: number; y: number } {
-  const delta: Record<Direction, [number, number]> = {
-    up: [0, -1],
-    down: [0, 1],
-    left: [-1, 0],
-    right: [1, 0],
-  };
-  const [dx, dy] = delta[dir];
+  const [dx, dy] = DIRECTIONS[dir];
   return { x: from.x + dx, y: from.y + dy };
 }
 
 export function createGame(levelIndex: number): EchoState {
-  const level = LEVELS[Math.max(0, Math.min(levelIndex, LEVELS.length - 1))];
-  return {
-    level,
-    player: { x: level.start[0], y: level.start[1] },
-    status: 'playing',
-    moves: 0,
-    echoes: 0,
-    energy: START_ENERGY,
-    message: 'Включи эхо, чтобы увидеть стены рядом.',
-    stars: 0,
-  };
+  return createGameForLevel(
+    levelForIndex(Math.max(0, Math.min(levelIndex, LEVELS.length - 1))),
+  );
 }
 
 export function move(state: EchoState, dir: Direction): EchoState {
@@ -226,9 +259,9 @@ export function move(state: EchoState, dir: Direction): EchoState {
   if (isWall(state.level, next.x, next.y)) {
     return { ...state, message: 'Стена. Попробуй другое направление.' };
   }
-  const energy = state.energy - 1;
   const won = isExit(state.level, next.x, next.y);
-  const status: GameStatus = won ? 'won' : energy <= 0 ? 'lost' : 'playing';
+  const energy = Math.max(0, state.energy - 1);
+  const status: GameStatus = won ? 'won' : state.energy <= 1 ? 'lost' : 'playing';
   const stars = won ? starsFor(state) : state.stars;
   const message = won
     ? 'Выход найден!'
@@ -239,7 +272,7 @@ export function move(state: EchoState, dir: Direction): EchoState {
     ...state,
     player: next,
     moves: state.moves + 1,
-    energy: Math.max(0, energy),
+    energy,
     status,
     stars,
     message,
@@ -278,4 +311,22 @@ export function echo(state: EchoState): EchoState {
 
 export function getLevel(levelId: number): LevelDef {
   return LEVELS.find((level) => level.id === levelId) ?? LEVELS[0];
+}
+
+export function levelForIndex(index: number): LevelDef {
+  if (index < LEVELS.length) return LEVELS[Math.max(0, index)];
+  return generateLevel(index + 1, index - LEVELS.length);
+}
+
+export function createGameForLevel(level: LevelDef): EchoState {
+  return {
+    level,
+    player: { x: level.start[0], y: level.start[1] },
+    status: 'playing',
+    moves: 0,
+    echoes: 0,
+    energy: energyFor(level),
+    message: 'Включи эхо, чтобы увидеть стены рядом.',
+    stars: 0,
+  };
 }

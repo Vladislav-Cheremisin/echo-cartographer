@@ -37,9 +37,10 @@ describe('logic', () => {
   });
 
   it('counts echoes and spends energy', () => {
-    const state = echo(createGame(0));
+    const before = createGame(0);
+    const state = echo(before);
     expect(state.echoes).toBe(1);
-    expect(state.energy).toBe(2);
+    expect(state.energy).toBe(before.energy - 1);
   });
 
   it('all levels are enclosed and exits reachable', () => {
