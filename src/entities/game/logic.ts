@@ -30,11 +30,11 @@ export type EchoState = {
   stars: number;
 };
 
-export const START_ENERGY = 3;
+export const START_ENERGY = 24;
 
 export const ENERGY_BUFFER = 4;
 
-export const DEFAULT_ECHO_LIMIT = 3;
+export const DEFAULT_ECHO_LIMIT = 6;
 
 export const DIRECTIONS: Record<Direction, [number, number]> = {
   up: [0, -1],
@@ -79,7 +79,7 @@ export function energyFor(level: LevelDef): number {
 
 export function echoLimit(level: LevelDef): number {
   if (level.echoLimit && level.echoLimit > 0) return level.echoLimit;
-  return level.width >= 9 ? 4 : DEFAULT_ECHO_LIMIT;
+  return level.width >= 9 ? 7 : DEFAULT_ECHO_LIMIT;
 }
 
 export function isEchoBlocked(state: EchoState): boolean {
@@ -279,33 +279,24 @@ export function move(state: EchoState, dir: Direction): EchoState {
   };
 }
 
-export const ECHO_MESSAGE = 'Эхо отразилось от ближайших стен.';
+export const ECHO_MESSAGE = 'Эхо раскрыло лабиринт целиком.';
 export const ECHO_ABSORBED_MESSAGE = 'Эхо поглощено мягкой стеной.';
 export const ECHO_LIMIT_MESSAGE = 'Импульсы кончились. Дальше только по памяти.';
 
+export function echoMessage(level: LevelDef, from: { x: number; y: number }): string {
+  const reach = echoReach(level, from);
+  return reach.reflective.size === 0 && reach.absorbing.size > 0
+    ? ECHO_ABSORBED_MESSAGE
+    : ECHO_MESSAGE;
+}
+
 export function echo(state: EchoState): EchoState {
-  if (state.status !== 'playing' || state.energy <= 0) return state;
+  if (state.status !== 'playing') return state;
   if (isEchoBlocked(state)) return { ...state, message: ECHO_LIMIT_MESSAGE };
-  const reach = echoReach(state.level, state.player);
-  const ring = new Set<string>();
-  for (const [dx, dy] of [
-    [1, 0],
-    [-1, 0],
-    [0, 1],
-    [0, -1],
-  ]) {
-    const x = state.player.x + dx;
-    const y = state.player.y + dy;
-    if (isAbsorbingWall(state.level, x, y)) ring.add(`${x},${y}`);
-  }
-  const hasReflective = reach.reflective.size > ring.size;
-  const message =
-    ring.size > 0 && !hasReflective ? ECHO_ABSORBED_MESSAGE : ECHO_MESSAGE;
   return {
     ...state,
     echoes: state.echoes + 1,
-    energy: state.energy - 1,
-    message,
+    message: echoMessage(state.level, state.player),
   };
 }
 
