@@ -1,4 +1,4 @@
-import { LEVELS } from '../../entities/game/logic';
+import { LEVELS, MAX_STARS, echoLimit, isEchoBlocked } from '../../entities/game/logic';
 import { useGameStore } from '../../app/store/gameStore';
 import { EchoBoard } from '../../widgets/board/ui/EchoBoard';
 import { START_ENERGY } from '../../entities/game/logic';
@@ -13,6 +13,7 @@ export function GamePage() {
   const moves = useGameStore((s) => s.moves);
   const echoes = useGameStore((s) => s.echoes);
   const energy = useGameStore((s) => s.energy);
+  const stars = useGameStore((s) => s.stars);
   const message = useGameStore((s) => s.message);
   const startGame = useGameStore((s) => s.startGame);
   const restart = useGameStore((s) => s.restart);
@@ -25,6 +26,9 @@ export function GamePage() {
   const resetProgress = useGameStore((s) => s.resetProgress);
 
   const boardKey = `${level.id}-${moves}-${status}-${screen}`;
+  const limit = echoLimit(level);
+  const echoBlocked = isEchoBlocked(useGameStore.getState());
+  const bestStars = progress.stars?.[level.id] ?? 0;
 
   const unlockedIndices = new Set<number>([0, progress.lastLevel]);
   LEVELS.forEach((item, index) => {
@@ -52,11 +56,17 @@ export function GamePage() {
             Стены бывают отражающими и поглощающими (≈): эхо не проходит сквозь
             поглощающую стену и не подсвечивает, что за ней.
           </li>
+          <li>
+            На уровень даётся ограниченное число импульсов. Чем меньше эхо успел
+            потратить — тем больше звёзд (до {MAX_STARS}) за прохождение.
+          </li>
         </ul>
         <div className="level-grid" aria-label="Сетка уровней">
           {LEVELS.map((item: LevelDef, index: number) => {
             const done = progress.completed.includes(item.id);
             const unlocked = unlockedIndices.has(index);
+            const earned = progress.stars?.[item.id] ?? 0;
+            const rating = done ? '★'.repeat(earned) + '☆'.repeat(MAX_STARS - earned) : '';
             return (
               <button
                 key={item.id}
@@ -67,12 +77,19 @@ export function GamePage() {
                   unlocked ? '' : 'level-tile--locked',
                 ].join(' ')}
                 disabled={!unlocked}
-                aria-label={`Уровень ${index + 1}${done ? ', пройден' : unlocked ? '' : ', закрыт'}`}
+                aria-label={`Уровень ${index + 1}${done ? `, пройден, звёзд: ${earned} из ${MAX_STARS}` : unlocked ? '' : ', закрыт'}`}
                 onClick={() => startGame(index)}
               >
                 <span className="level-tile__num">{index + 1}</span>
                 <span className="level-tile__name">{item.name}</span>
-                <span className="level-tile__mark">{done ? '✓' : unlocked ? '▶' : '🔒'}</span>
+                <span className="level-tile__mark">
+                  {done ? '✓' : unlocked ? '▶' : '🔒'}
+                </span>
+                {done && (
+                  <span className="level-tile__stars" aria-hidden="true">
+                    {rating}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -108,7 +125,7 @@ export function GamePage() {
             Уровень {levelIndex + 1}/{LEVELS.length}: {level.name}
           </span>
           <span>
-            Ходов: {moves} · Эхо: {echoes} · Силы: {energy}
+            Ходов: {moves} · Импульсы: {echoes}/{limit} · Силы: {energy}
           </span>
         </div>
         <button type="button" className="link-btn" onClick={restart}>
@@ -125,6 +142,7 @@ export function GamePage() {
         onMove={move}
         onEcho={echo}
         onEchoEnd={expireEcho}
+        echoBlocked={echoBlocked}
         key={boardKey}
       />
 
@@ -144,9 +162,21 @@ export function GamePage() {
         <div className="overlay" role="dialog" aria-label="Выход найден">
           <div className="overlay-card">
             <h2>Выход найден!</h2>
+            <div className="star-rating" aria-label={`Рейтинг: ${stars} из ${MAX_STARS}`}>
+              {Array.from({ length: MAX_STARS }, (_, i) => (
+                <span
+                  key={i}
+                  className={i < stars ? 'star star--on' : 'star'}
+                  aria-hidden="true"
+                >
+                  ★
+                </span>
+              ))}
+            </div>
             <p>
-              Ходов: {moves}, эхов: {echoes}, осталось сил: {energy}. Игрок на позиции {player.x + 1},{' '}
-              {player.y + 1}.
+              Ходов: {moves}, импульсов: {echoes}/{limit}, осталось сил: {energy}. Игрок на позиции{' '}
+              {player.x + 1}, {player.y + 1}.
+              {bestStars > stars && ` Лучший результат: ${bestStars} ★`}
             </p>
             <div className="overlay-actions">
               <button type="button" className="cta" onClick={restart}>

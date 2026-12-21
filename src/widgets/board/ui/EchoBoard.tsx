@@ -7,6 +7,7 @@ type Props = {
   onMove: (dir: Direction) => void;
   onEcho: () => void;
   onEchoEnd?: () => void;
+  echoBlocked?: boolean;
 };
 
 type Memory = {
@@ -15,7 +16,7 @@ type Memory = {
   exitRevealed: boolean;
 };
 
-export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
+export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Props) {
   const { level, player, status } = state;
   const cols = level.walls[0].length;
   const rows = level.walls.length;
@@ -59,7 +60,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
   }, [pulse, level, player, onEchoEnd]);
 
   const fireEcho = () => {
-    if (status !== 'playing' || state.energy <= 0) return;
+    if (status !== 'playing' || state.energy <= 0 || echoBlocked) return;
     setPulse((n) => n + 1);
     onEcho();
   };
@@ -141,7 +142,13 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd }: Props) {
         <button type="button" className="pad pad--left" onClick={() => onMove('left')} aria-label="Влево">
           ◀
         </button>
-        <button type="button" className="pad pad--echo" onClick={fireEcho} aria-label="Эхо">
+        <button
+          type="button"
+          className={`pad pad--echo${echoBlocked ? ' pad--disabled' : ''}`}
+          onClick={fireEcho}
+          disabled={echoBlocked}
+          aria-label="Эхо"
+        >
           ЭХО
         </button>
         <button type="button" className="pad pad--right" onClick={() => onMove('right')} aria-label="Вправо">

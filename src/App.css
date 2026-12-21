@@ -368,3 +368,33 @@ h1 {
   gap: 8px;
   width: 100%;
 }
+
+.pad--disabled,
+.pad:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  background: rgba(15, 27, 45, 0.6);
+}
+
+.star-rating {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.star {
+  color: rgba(148, 163, 184, 0.35);
+}
+
+.star--on {
+  color: #fbbf24;
+  text-shadow: 0 0 14px rgba(251, 191, 36, 0.7);
+}
+
+.level-tile__stars {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #fbbf24;
+}
