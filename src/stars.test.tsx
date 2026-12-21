@@ -26,11 +26,11 @@ describe('echo limit and stars', () => {
     let state: ReturnType<typeof createGame> = { ...createGame(0), level, energy: 10 };
     state = echo(echo(state));
     expect(state.echoes).toBe(2);
-    expect(state.energy).toBe(8);
+    expect(state.energy).toBe(10);
     expect(isEchoBlocked(state)).toBe(true);
     const blocked = echo(state);
     expect(blocked.echoes).toBe(2);
-    expect(blocked.energy).toBe(8);
+    expect(blocked.energy).toBe(10);
     expect(blocked.message).toBe(ECHO_LIMIT_MESSAGE);
   });
 

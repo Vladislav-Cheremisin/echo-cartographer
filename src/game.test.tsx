@@ -36,11 +36,11 @@ describe('logic', () => {
     expect(result.status).toBe('lost');
   });
 
-  it('counts echoes and spends energy', () => {
+  it('counts echoes without spending energy', () => {
     const before = createGame(0);
     const state = echo(before);
     expect(state.echoes).toBe(1);
-    expect(state.energy).toBe(before.energy - 1);
+    expect(state.energy).toBe(before.energy);
   });
 
   it('all levels are enclosed and exits reachable', () => {
@@ -132,7 +132,7 @@ describe('app', () => {
     expect(useGameStore.getState().status).toBe('playing');
   });
 
-  it('does not reveal exit behind absorbing wall on echo', () => {
+  it('reveals the whole map including exit and absorbing walls on echo', () => {
     const boxed: LevelDef = {
       id: 101,
       name: 'Поглотитель',
@@ -152,10 +152,11 @@ describe('app', () => {
     useGameStore.setState({ level: boxed, player: { x: 1, y: 1 } });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Эхо' }));
-    expect(screen.queryByText('⇥')).toBeNull();
+    expect(screen.getByTestId('cell-3-3').textContent).toBe('⇥');
     expect(screen.getByTestId('cell-0-0').getAttribute('aria-label')).toBe(
       'поглощающая стена',
     );
+    expect(screen.getByTestId('cell-0-0').textContent).toBe('≈');
   });
 
   it('shows loss overlay', () => {
