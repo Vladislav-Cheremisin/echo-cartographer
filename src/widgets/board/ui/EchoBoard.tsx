@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Direction, EchoState } from '../../../entities/game/logic';
-import { echoReach, isAbsorbingWall, isExit, isWall } from '../../../entities/game/logic';
+import type { Direction, EchoState, LevelDef } from '../../../entities/game/logic';
+import { isAbsorbingWall, isExit, isWall } from '../../../entities/game/logic';
 
 type Props = {
   state: EchoState;
@@ -10,57 +10,69 @@ type Props = {
   echoBlocked?: boolean;
 };
 
-type Memory = {
-  walls: Set<string>;
-  absorbing: Set<string>;
-  exitRevealed: boolean;
-};
+function allWalls(level: LevelDef): Set<string> {
+  const keys = new Set<string>();
+  for (let y = 0; y < level.height; y += 1) {
+    for (let x = 0; x < level.width; x += 1) {
+      if (isWall(level, x, y)) keys.add(`${x},${y}`);
+    }
+  }
+  return keys;
+}
 
 export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Props) {
   const { level, player, status } = state;
   const cols = level.walls[0].length;
   const rows = level.walls.length;
-  const memory = useRef<Memory>({ walls: new Set(), absorbing: new Set(), exitRevealed: false });
+  const levelRef = useRef(level);
   const [pulse, setPulse] = useState(0);
-  const [exitVisible, setExitVisible] = useState(false);
   const [knownWalls, setKnownWalls] = useState<Set<string>>(() => new Set());
+  const [exitVisible, setExitVisible] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onEchoEndRef = useRef(onEchoEnd);
+  onEchoEndRef.current = onEchoEnd;
 
   useEffect(() => {
-    const walls = memory.current.walls;
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      const x = player.x + dx;
-      const y = player.y + dy;
-      if (isWall(level, x, y)) walls.add(`${x},${y}`);
-      if (isAbsorbingWall(level, x, y)) memory.current.absorbing.add(`${x},${y}`);
+    if (levelRef.current !== level) {
+      levelRef.current = level;
+      setKnownWalls(state.echoes > 0 ? allWalls(level) : new Set());
+      setExitVisible(state.echoes > 0);
+      setPulse(0);
+      return;
     }
-    setKnownWalls(new Set(walls));
-  }, [level, player.x, player.y, pulse]);
+    if (state.echoes > 0) {
+      setKnownWalls(allWalls(level));
+      setExitVisible(true);
+      return;
+    }
+    setKnownWalls((prev) => {
+      const keys = new Set(prev);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const x = player.x + dx;
+        const y = player.y + dy;
+        if (isWall(level, x, y)) keys.add(`${x},${y}`);
+      }
+      if (keys.size === prev.size && [...keys].every((k) => prev.has(k))) return prev;
+      return keys;
+    });
+  }, [level, player.x, player.y, state.echoes]);
 
   useEffect(() => {
     if (pulse === 0) return;
-    const walls = memory.current.walls;
-    const reach = echoReach(level, player);
-    for (const key of reach.reflective) walls.add(key);
-    for (const key of reach.absorbing) walls.add(key);
-    if (reach.reflective.size > 0) walls.add(`${level.exit[0]},${level.exit[1]}`);
-    memory.current.exitRevealed = true;
-    setKnownWalls(new Set(walls));
-    setExitVisible(reach.reflective.size > 0);
     const timer = window.setTimeout(() => {
       setPulse(0);
-      onEchoEnd?.();
+      onEchoEndRef.current?.();
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [pulse, level, player, onEchoEnd]);
+  }, [pulse]);
 
   const fireEcho = () => {
-    if (status !== 'playing' || state.energy <= 0 || echoBlocked) return;
+    if (status !== 'playing' || echoBlocked) return;
     setPulse((n) => n + 1);
     onEcho();
   };

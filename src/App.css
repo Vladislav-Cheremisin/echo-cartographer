@@ -140,6 +140,10 @@ h1 {
   color: transparent;
 }
 
+.cell--open.cell--fog {
+  background: #070b14;
+}
+
 .cell--wall.cell--known {
   background: #1e3a5f;
   box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.35);

@@ -4,7 +4,6 @@ import {
   createGame,
   createGameForLevel,
   levelForIndex,
-  ECHO_MESSAGE,
   echo as doEcho,
   move as doMove,
   type Direction,
@@ -98,9 +97,7 @@ export const useGameStore = create<Store>((set, get) => ({
   echo: () => set((state) => doEcho(state)),
   expireEcho: () =>
     set((state) =>
-      state.status === 'playing' && state.message === ECHO_MESSAGE
-        ? { ...state, message: 'Импульс стих. Куда идти дальше?' }
-        : state,
+      state.status === 'playing' ? { ...state, message: 'Импульс стих. Карта запомнена.' } : state,
     ),
   resetProgress: () => {
     const progress: Progress = { completed: [], lastLevel: 0 };
