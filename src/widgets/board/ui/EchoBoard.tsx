@@ -26,6 +26,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Pro
   const rows = level.walls.length;
   const levelRef = useRef(level);
   const [pulse, setPulse] = useState(0);
+  const [absorbed, setAbsorbed] = useState(false);
   const [knownWalls, setKnownWalls] = useState<Set<string>>(() => new Set());
   const [exitVisible, setExitVisible] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -38,6 +39,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Pro
       setKnownWalls(state.echoes > 0 ? allWalls(level) : new Set());
       setExitVisible(state.echoes > 0);
       setPulse(0);
+      setAbsorbed(false);
       return;
     }
     if (state.echoes > 0) {
@@ -73,6 +75,7 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Pro
 
   const fireEcho = () => {
     if (status !== 'playing' || echoBlocked) return;
+    setAbsorbed(state.message === 'Эхо поглощено мягкой стеной.');
     setPulse((n) => n + 1);
     onEcho();
   };
@@ -145,7 +148,24 @@ export function EchoBoard({ state, onMove, onEcho, onEchoEnd, echoBlocked }: Pro
             </div>
           );
         })}
-        {pulse > 0 && <div className="wave" key={pulse} data-testid="wave" aria-hidden="true" />}
+        {pulse > 0 && (
+          <>
+            <div
+              className={`wave${absorbed ? ' wave--absorb' : ''}`}
+              key={pulse}
+              data-testid="wave"
+              aria-hidden="true"
+            />
+            {!absorbed && (
+              <div
+                className="wave wave--second"
+                key={`${pulse}-2`}
+                data-testid="wave-second"
+                aria-hidden="true"
+              />
+            )}
+          </>
+        )}
       </div>
       <div className="controls" aria-label="Управление">
         <button type="button" className="pad pad--up" onClick={() => onMove('up')} aria-label="Вверх">

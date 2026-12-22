@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { LEVELS, MAX_STARS, echoLimit, isEchoBlocked, shortestPathLength } from '../../entities/game/logic';
 import { useGameStore } from '../../app/store/gameStore';
 import { EchoBoard } from '../../widgets/board/ui/EchoBoard';
 import type { LevelDef } from '../../entities/game/logic';
+import { isSoundEnabled, setSoundEnabled } from '../../shared/sound/audio';
 
 export function GamePage() {
   const screen = useGameStore((s) => s.screen);
@@ -24,6 +26,7 @@ export function GamePage() {
   const expireEcho = useGameStore((s) => s.expireEcho);
   const progress = useGameStore((s) => s.progress);
   const resetProgress = useGameStore((s) => s.resetProgress);
+  const [feedbackOn, setFeedbackOn] = useState(() => isSoundEnabled());
 
   const boardKey = `${level.id}-${screen}-${levelIndex}`;
   const limit = echoLimit(level);
@@ -108,6 +111,18 @@ export function GamePage() {
           })}
         </div>
         <div className="menu-actions">
+          <button
+            type="button"
+            className="cta cta--ghost"
+            aria-pressed={feedbackOn}
+            onClick={() => {
+              const next = !feedbackOn;
+              setSoundEnabled(next);
+              setFeedbackOn(next);
+            }}
+          >
+            {feedbackOn ? '🔊 Звук и вибрация: вкл' : '🔇 Звук и вибрация: выкл'}
+          </button>
           <button type="button" className="cta cta--ghost" onClick={newGeneratedLevel}>
             Сгенерировать лабиринт
           </button>
@@ -147,9 +162,24 @@ export function GamePage() {
             {pathLength >= 0 && ` · Путь до выхода: ${pathLength}`}
           </span>
         </div>
-        <button type="button" className="link-btn" onClick={restart}>
-          Заново
-        </button>
+        <div className="hud-actions">
+          <button
+            type="button"
+            className="link-btn"
+            aria-pressed={feedbackOn}
+            aria-label="Звук и вибрация"
+            onClick={() => {
+              const next = !feedbackOn;
+              setSoundEnabled(next);
+              setFeedbackOn(next);
+            }}
+          >
+            {feedbackOn ? '🔊' : '🔇'}
+          </button>
+          <button type="button" className="link-btn" onClick={restart}>
+            Заново
+          </button>
+        </div>
       </header>
 
       <p className="hint" aria-live="polite">
