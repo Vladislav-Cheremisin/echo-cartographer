@@ -15,6 +15,7 @@ import {
   saveProgress,
   type Progress,
 } from '../../entities/game/progress';
+import { feedback } from '../../features/feedback';
 
 export type Screen = 'menu' | 'game';
 
@@ -73,6 +74,12 @@ export const useGameStore = create<Store>((set, get) => ({
   move: (dir) => {
     const prev = get();
     const next = doMove(prev, dir);
+    if (prev.status === 'playing') {
+      if (next.status === 'won') feedback('win');
+      else if (next.status === 'lost') feedback('lose');
+      else if (next.player.x === prev.player.x && next.player.y === prev.player.y) feedback('bump');
+      else feedback('step');
+    }
     if (prev.status === 'playing' && next.status === 'won') {
       const prevProgress = prev.progress;
       const progress = completeLevel(
@@ -94,7 +101,14 @@ export const useGameStore = create<Store>((set, get) => ({
     }
     set(next);
   },
-  echo: () => set((state) => doEcho(state)),
+  echo: () => {
+    const prev = get();
+    const next = doEcho(prev);
+    if (next.echoes > prev.echoes) {
+      feedback(next.message === 'Эхо поглощено мягкой стеной.' ? 'absorb' : 'echo');
+    }
+    set(next);
+  },
   expireEcho: () =>
     set((state) =>
       state.status === 'playing' ? { ...state, message: 'Импульс стих. Карта запомнена.' } : state,
