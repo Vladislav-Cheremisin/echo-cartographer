@@ -1,7 +1,7 @@
 {
-  "cycleDay": 6,
+  "cycleDay": 7,
   "cycleDaysTotal": 7,
-  "cycleComplete": false,
+  "cycleComplete": true,
   "repo": "echo-cartographer",
   "title": "Эхо-Картограф",
   "genre": "головоломка",
@@ -15,7 +15,7 @@
     "День 7: режим «Слепой забег» на время и таблица личных рекордов"
   ],
   "createdAt": "2026-12-18",
-  "lastRunDate": "2026-12-22",
+  "lastRunDate": "2026-12-23",
   "attempts": {
     "date": "2026-12-23",
     "count": 1
@@ -70,6 +70,12 @@
       "cycleDay": 6,
       "status": "ok",
       "commits": 3
+    },
+    {
+      "date": "2026-12-23",
+      "cycleDay": 7,
+      "status": "ok",
+      "commits": 2
     }
   ],
   "feedback": ""
