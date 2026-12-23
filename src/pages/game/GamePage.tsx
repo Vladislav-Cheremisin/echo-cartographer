@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LEVELS, MAX_STARS, echoLimit, isEchoBlocked, shortestPathLength } from '../../entities/game/logic';
 import { useGameStore } from '../../app/store/gameStore';
+import { formatTime } from '../../entities/game/records';
 import { EchoBoard } from '../../widgets/board/ui/EchoBoard';
 import type { LevelDef } from '../../entities/game/logic';
 import { isSoundEnabled, setSoundEnabled } from '../../shared/sound/audio';
@@ -26,7 +27,23 @@ export function GamePage() {
   const expireEcho = useGameStore((s) => s.expireEcho);
   const progress = useGameStore((s) => s.progress);
   const resetProgress = useGameStore((s) => s.resetProgress);
+  const startBlind = useGameStore((s) => s.startBlind);
+  const advanceBlind = useGameStore((s) => s.advanceBlind);
+  const blindElapsed = useGameStore((s) => s.blindElapsed);
+  const blindRunning = useGameStore((s) => s.blindRunning);
+  const records = useGameStore((s) => s.records);
+  const bestBlindId = useGameStore((s) => s.bestBlindId);
   const [feedbackOn, setFeedbackOn] = useState(() => isSoundEnabled());
+
+  useEffect(() => {
+    if (screen !== 'blind' || !blindRunning) return;
+    const started = performance.now();
+    const base = useGameStore.getState().blindElapsed;
+    const timer = window.setInterval(() => {
+      advanceBlind(base + (performance.now() - started));
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [screen, blindRunning, advanceBlind]);
 
   const boardKey = `${level.id}-${screen}-${levelIndex}`;
   const limit = echoLimit(level);
@@ -73,6 +90,11 @@ export function GamePage() {
             поглощающие обозначены символом ≈ на раскрытой карте.
           </li>
           <li>
+            «Слепой забег» — отдельный режим на время: до выхода не показываются
+            стены и выход, а секундомер идёт с первого шага. Лучшие забеги
+            попадают в таблицу личных рекордов.
+          </li>
+          <li>
             На уровень даётся ограниченное число импульсов. Чем меньше эхо успел
             потратить — тем больше звёзд (до {MAX_STARS}) за прохождение.
           </li>
@@ -110,7 +132,24 @@ export function GamePage() {
             );
           })}
         </div>
+        {records.length > 0 && (
+          <section className="records" aria-label="Таблица личных рекордов">
+            <h2>Личные рекорды</h2>
+            <ol className="records-list">
+              {records.map((rec) => (
+                <li key={rec.at} className="records-row">
+                  <span className="records-time">{formatTime(rec.ms)}</span>
+                  <span className="records-name">{rec.levelName}</span>
+                  <span className="records-moves">{rec.moves} ход.</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         <div className="menu-actions">
+          <button type="button" className="cta" onClick={startBlind}>
+            Слепой забег
+          </button>
           <button
             type="button"
             className="cta cta--ghost"
@@ -145,6 +184,8 @@ export function GamePage() {
     );
   }
 
+  const isBlind = screen === 'blind';
+
   return (
     <main className="page page--game">
       <header className="hud">
@@ -153,14 +194,23 @@ export function GamePage() {
         </button>
         <div className="hud-info">
           <span>
-            {isGenerated
-              ? `Бесконечный режим · ${level.name}`
-              : `Уровень ${levelIndex + 1}/${LEVELS.length}: ${level.name}`}
+            {isBlind
+              ? `Слепой забег · ${formatTime(blindElapsed)}`
+              : isGenerated
+                ? `Бесконечный режим · ${level.name}`
+                : `Уровень ${levelIndex + 1}/${LEVELS.length}: ${level.name}`}
           </span>
-          <span>
-            Ходов: {moves} · Импульсы: {echoes}/{limit} · Силы: {energy}
-            {pathLength >= 0 && ` · Путь до выхода: ${pathLength}`}
-          </span>
+          {isBlind ? (
+            <span>
+              Время: {formatTime(blindElapsed)} · Ходов: {moves}
+              {records[0] && ` · Рекорд: ${formatTime(records[0].ms)}`}
+            </span>
+          ) : (
+            <span>
+              Ходов: {moves} · Импульсы: {echoes}/{limit} · Силы: {energy}
+              {pathLength >= 0 && ` · Путь до выхода: ${pathLength}`}
+            </span>
+          )}
         </div>
         <div className="hud-actions">
           <button
@@ -183,15 +233,15 @@ export function GamePage() {
       </header>
 
       <p className="hint" aria-live="polite">
-        {message}
+        {isBlind ? 'Слепой забег: стены не видны. Ищи выход на ощупь и время!' : message}
       </p>
 
       <EchoBoard
-        state={{ ...useGameStore.getState(), player }}
+        state={{ ...useGameStore.getState(), player, echoes: isBlind ? 0 : echoes }}
         onMove={move}
         onEcho={echo}
         onEchoEnd={expireEcho}
-        echoBlocked={echoBlocked}
+        echoBlocked={isBlind ? true : echoBlocked}
         key={boardKey}
       />
 
@@ -210,7 +260,7 @@ export function GamePage() {
       {status === 'won' && (
         <div className="overlay" role="dialog" aria-label="Выход найден">
           <div className="overlay-card">
-            <h2>Выход найден!</h2>
+            <h2>{isBlind ? 'Забег завершён!' : 'Выход найден!'}</h2>
             <div className="star-rating" aria-label={`Рейтинг: ${stars} из ${MAX_STARS}`}>
               {Array.from({ length: MAX_STARS }, (_, i) => (
                 <span
@@ -222,6 +272,12 @@ export function GamePage() {
                 </span>
               ))}
             </div>
+            {isBlind && (
+              <p className="blind-result" data-testid="blind-result">
+                Время: {formatTime(blindElapsed)} · Ходов: {moves}
+                {bestBlindId ? ' · Новый личный рекорд!' : ''}
+              </p>
+            )}
             <p>
               Ходов: {moves}, импульсов: {echoes}/{limit}, осталось сил: {energy}. Игрок на позиции{' '}
               {player.x + 1}, {player.y + 1}.
@@ -231,7 +287,16 @@ export function GamePage() {
               <button type="button" className="cta" onClick={restart}>
                 Рестарт
               </button>
-              {isGenerated ? (
+              {isBlind ? (
+                <>
+                  <button type="button" className="cta cta--ghost" onClick={startBlind}>
+                    Ещё забег
+                  </button>
+                  <button type="button" className="cta cta--ghost" onClick={toMenu}>
+                    В меню
+                  </button>
+                </>
+              ) : isGenerated ? (
                 <>
                   <button type="button" className="cta cta--ghost" onClick={nextLevel}>
                     Новый лабиринт

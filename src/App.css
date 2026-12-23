@@ -452,3 +452,59 @@ h1 {
   letter-spacing: 1px;
   color: #fbbf24;
 }
+
+.records {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.records h2 {
+  margin: 0;
+  font-size: 16px;
+  color: #67e8f9;
+}
+
+.records-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.records-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(103, 232, 249, 0.2);
+  font-size: 14px;
+}
+
+.records-time {
+  font-weight: 700;
+  color: #a5f3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.records-name {
+  flex: 1;
+  text-align: left;
+  color: #c7d3e6;
+}
+
+.records-moves {
+  color: #8aa0bd;
+}
+
+.blind-result {
+  font-weight: 700;
+  color: #67e8f9;
+}
